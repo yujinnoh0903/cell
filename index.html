@@ -1,0 +1,483 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Info, Leaf, MousePointer2, Microscope, X, Beaker, 
+  LayoutGrid, ArrowRightLeft, BookOpen, BrainCircuit, 
+  CheckCircle2, AlertCircle, RefreshCcw, ChevronRight,
+  User, ClipboardList, Lightbulb
+} from 'lucide-react';
+
+const App = () => {
+  const [currentView, setCurrentView] = useState('study'); // 'study', 'quiz', 'review'
+  const [activeCell, setActiveCell] = useState('animal');
+  const [selectedOrganelle, setSelectedOrganelle] = useState(null);
+  const [quizState, setQuizState] = useState({
+    currentQuestionIndex: 0,
+    answers: [], // { questionIdx, selectedOptionIdx, isCorrect }
+    isFinished: false
+  });
+  const [showExperiment, setShowExperiment] = useState(false);
+
+  // 학습 데이터: 비유 및 설명
+  const organelles = {
+    nucleus: {
+      name: "핵 (Nucleus)",
+      metaphor: "세포의 시장님 / 컨트롤 타워",
+      role: "세포의 모든 활동을 지휘하고 조절하는 중심부예요. 설계도인 DNA를 보관하는 아주 중요한 곳이랍니다.",
+      color: "#5c6bc0"
+    },
+    mitochondria: {
+      name: "미토콘드리아 (Mitochondria)",
+      metaphor: "에너지를 만드는 발전소",
+      role: "영양소를 태워서 세포가 움직일 수 있는 에너지를 만들어내요. 우리 몸의 배터리 같은 존재죠!",
+      color: "#ef5350"
+    },
+    membrane: {
+      name: "세포막 (Cell Membrane)",
+      metaphor: "마을의 출입문 / 검문소",
+      role: "세포를 둘러싸서 보호하고, 필요한 물질만 골라서 통과시키는 출입 통제관 역할을 해요.",
+      color: "#fb8c00"
+    },
+    wall: {
+      name: "세포벽 (Cell Wall)",
+      metaphor: "단단한 울타리 / 갑옷",
+      role: "식물 세포에만 있어요. 뼈가 없는 식물이 단단하게 서 있을 수 있도록 지탱해주는 튼튼한 벽이에요.",
+      color: "#2e7d32"
+    },
+    chloroplast: {
+      name: "엽록체 (Chloroplast)",
+      metaphor: "햇빛 요리사 / 식당",
+      role: "식물 세포에만 있어요. 햇빛을 받아 광합성을 해서 세포의 먹이(영양분)를 만드는 공장이에요.",
+      color: "#43a047"
+    },
+    vacuole: {
+      name: "액포 (Vacuole)",
+      metaphor: "다용도 창고 / 물탱크",
+      role: "물, 양분, 노폐물을 담아두는 창고예요. 식물 세포에서는 아주 크게 발달해서 모양을 잡기도 해요.",
+      color: "#29b6f6"
+    },
+    cytoplasm: {
+      name: "세포질 (Cytoplasm)",
+      metaphor: "세포의 활동 무대",
+      role: "세포 안을 채우고 있는 젤리 같은 물질이에요. 모든 소기관이 여기서 자유롭게 활동한답니다.",
+      color: "#fff9c4"
+    }
+  };
+
+  // 실험 데이터
+  const experimentData = {
+    animal: {
+      title: "구강 상피세포(동물) 관찰",
+      prep: ["면봉", "슬라이드 글라스", "커버 글라스", "메틸렌 블루 용액", "거름종이", "현미경"],
+      steps: [
+        "면봉으로 입 안쪽 볼 벽을 가볍게 긁어냅니다.",
+        "슬라이드 글라스에 긁어낸 것을 묻힙니다.",
+        "메틸렌 블루 용액을 한 방울 떨어뜨려 1~2분간 염색합니다.",
+        "커버 글라스를 덮고 거름종이로 여분의 염색약을 닦아냅니다.",
+        "현미경의 저배율부터 관찰하며 핵을 찾습니다."
+      ]
+    },
+    plant: {
+      title: "양파 표피세포(식물) 관찰",
+      prep: ["양파", "핀셋", "슬라이드 글라스", "커버 글라스", "아세트산카민 용액", "거름종이", "현미경"],
+      steps: [
+        "양파 안쪽의 얇은 표피를 핀셋으로 살짝 벗겨냅니다.",
+        "슬라이드 글라스 위에 표피를 겹치지 않게 잘 폅니다.",
+        "아세트산카민 용액을 한 방울 떨어뜨려 1~2분간 염색합니다.",
+        "커버 글라스를 덮고 기포가 생기지 않게 살짝 누릅니다.",
+        "현미경으로 관찰하며 세포벽과 핵의 형태를 확인합니다."
+      ]
+    }
+  };
+
+  // 퀴즈 데이터
+  const quizData = [
+    {
+      question: "세포의 활동을 지휘하고 유전 정보를 보관하는 '세포의 시장님'은?",
+      options: ["핵", "세포막", "미토콘드리아", "액포"],
+      correct: 0,
+      rationale: "핵은 DNA를 보관하며 세포의 생명 활동을 조절하는 컨트롤 타워입니다."
+    },
+    {
+      question: "미토콘드리아를 우리 마을의 시설에 비유한다면 무엇일까요?",
+      options: ["음식 공장", "발전소", "경찰서", "쓰레기 처리장"],
+      correct: 1,
+      rationale: "미토콘드리아는 에너지를 생산하므로 발전소와 같습니다."
+    },
+    {
+      question: "동물 세포와 식물 세포가 모두 공통적으로 가지고 있는 구조는?",
+      options: ["세포벽", "엽록체", "세포막", "커다란 액포"],
+      correct: 2,
+      rationale: "세포막은 모든 세포를 둘러싸서 보호하는 공통 구조입니다."
+    },
+    {
+      question: "햇빛을 이용해 영양분을 만드는 식물 세포만의 소기관은?",
+      options: ["미토콘드리아", "엽록체", "핵", "세포질"],
+      correct: 1,
+      rationale: "엽록체는 식물에서 광합성을 담당하는 기관입니다."
+    },
+    {
+      question: "식물 세포가 각지고 단단한 형태를 유지하게 해주는 것은?",
+      options: ["세포막", "세포벽", "핵", "미토콘드리아"],
+      correct: 1,
+      rationale: "세포벽은 식물 세포막 바깥의 단단한 벽으로 형태를 지탱합니다."
+    },
+    {
+      question: "물, 양분, 노폐물을 저장하는 '커다란 창고'는 무엇일까요?",
+      options: ["액포", "세포질", "엽록체", "핵"],
+      correct: 0,
+      rationale: "액포는 저장 기능을 하며 식물 세포에서 특히 크게 발달합니다."
+    },
+    {
+      question: "현미경 관찰 시 '핵'을 뚜렷하게 보기 위한 과정은?",
+      options: ["가열하기", "염색하기", "말리기", "얼리기"],
+      correct: 1,
+      rationale: "염색약(메틸렌 블루 등)을 사용하여 투명한 핵을 시각화합니다."
+    }
+  ];
+
+  const handleAnswerSelect = (optionIdx) => {
+    const isCorrect = optionIdx === quizData[quizState.currentQuestionIndex].correct;
+    const newAnswers = [...quizState.answers, {
+      questionIdx: quizState.currentQuestionIndex,
+      selectedOptionIdx: optionIdx,
+      isCorrect
+    }];
+
+    if (quizState.currentQuestionIndex < quizData.length - 1) {
+      setQuizState({
+        ...quizState,
+        currentQuestionIndex: quizState.currentQuestionIndex + 1,
+        answers: newAnswers
+      });
+    } else {
+      setQuizState({
+        ...quizState,
+        isFinished: true,
+        answers: newAnswers
+      });
+      setCurrentView('review');
+    }
+  };
+
+  const resetQuiz = () => {
+    setQuizState({
+      currentQuestionIndex: 0,
+      answers: [],
+      isFinished: false
+    });
+    setCurrentView('quiz');
+  };
+
+  const incorrectAnswers = quizState.answers.filter(ans => !ans.isCorrect);
+
+  return (
+    <div className="flex flex-col items-center p-4 min-h-screen bg-slate-50 text-slate-800 font-sans">
+      <div className="max-w-4xl w-full bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-200 relative">
+        
+        {/* Nav Header */}
+        <div className="bg-white border-b p-4 flex flex-col items-center">
+          <h1 className="text-2xl font-black text-slate-800 mb-4 flex items-center gap-2">
+            <BrainCircuit className="text-indigo-600" /> 세포 마스터 커리큘럼
+          </h1>
+          <div className="flex bg-slate-100 p-1 rounded-xl w-full max-w-sm">
+            <button 
+              onClick={() => setCurrentView('study')}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg font-bold transition-all duration-200 ${currentView === 'study' ? 'bg-white text-indigo-600 shadow-sm scale-105' : 'text-slate-500 hover:text-slate-700'}`}
+            >
+              <BookOpen size={18} /> 1. 학습
+            </button>
+            <button 
+              onClick={() => {
+                if(quizState.isFinished) setCurrentView('review');
+                else setCurrentView('quiz');
+              }}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg font-bold transition-all duration-200 ${currentView !== 'study' ? 'bg-white text-indigo-600 shadow-sm scale-105' : 'text-slate-500 hover:text-slate-700'}`}
+            >
+              <BrainCircuit size={18} /> 2. 퀴즈/3. 복습
+            </button>
+          </div>
+        </div>
+
+        <div className="p-6 md:p-10 min-h-[500px]">
+          {/* Study View */}
+          {currentView === 'study' && (
+            <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+              <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                <div className="flex bg-slate-100 p-1 rounded-full">
+                  <button 
+                    onClick={() => {setActiveCell('animal'); setSelectedOrganelle(null);}}
+                    className={`px-6 py-2 rounded-full font-bold transition-all ${activeCell === 'animal' ? 'bg-orange-500 text-white shadow' : 'text-slate-500 hover:bg-slate-200'}`}
+                  >
+                    동물 세포
+                  </button>
+                  <button 
+                    onClick={() => {setActiveCell('plant'); setSelectedOrganelle(null);}}
+                    className={`px-6 py-2 rounded-full font-bold transition-all ${activeCell === 'plant' ? 'bg-green-600 text-white shadow' : 'text-slate-500 hover:bg-slate-200'}`}
+                  >
+                    식물 세포
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                   <button 
+                    onClick={() => setShowExperiment(true)}
+                    className="flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-700 rounded-full text-sm font-bold border border-indigo-100 hover:bg-indigo-100 transition-colors"
+                  >
+                    <Microscope size={16} /> 실험 방법 보기
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-10 items-start">
+                <div className="flex justify-center bg-slate-50 rounded-3xl p-6 border-2 border-slate-100 relative group">
+                  {activeCell === 'animal' ? (
+                    <svg viewBox="0 0 200 200" className="w-full h-auto max-w-[280px] drop-shadow-md">
+                      <circle cx="100" cy="100" r="90" fill="#ffe0b2" stroke="#fb8c00" strokeWidth="2" className="cursor-pointer transition-colors" onClick={() => setSelectedOrganelle(organelles.membrane)} />
+                      <circle cx="100" cy="100" r="85" fill="#fff9c4" className="cursor-pointer" onClick={() => setSelectedOrganelle(organelles.cytoplasm)} />
+                      <circle cx="100" cy="85" r="25" fill="#7986cb" className="cursor-pointer hover:stroke-white hover:stroke-4 transition-all" onClick={() => setSelectedOrganelle(organelles.nucleus)} />
+                      <ellipse cx="60" cy="140" rx="14" ry="8" fill="#ef5350" className="cursor-pointer hover:stroke-white hover:stroke-4 transition-all" onClick={() => setSelectedOrganelle(organelles.mitochondria)} />
+                      <ellipse cx="140" cy="130" rx="12" ry="7" fill="#ef5350" className="cursor-pointer hover:stroke-white hover:stroke-4 transition-all" onClick={() => setSelectedOrganelle(organelles.mitochondria)} />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 200 200" className="w-full h-auto max-w-[280px] drop-shadow-md">
+                      <rect x="15" y="15" width="170" height="170" rx="10" fill="#c8e6c9" stroke="#1b5e20" strokeWidth="6" className="cursor-pointer" onClick={() => setSelectedOrganelle(organelles.wall)} />
+                      <rect x="23" y="23" width="154" height="154" rx="5" fill="#e8f5e9" stroke="#4caf50" strokeWidth="2" className="cursor-pointer" onClick={() => setSelectedOrganelle(organelles.membrane)} />
+                      <ellipse cx="120" cy="120" rx="35" ry="40" fill="#bbdefb" stroke="#1e88e5" strokeWidth="2" className="cursor-pointer hover:stroke-white hover:stroke-4 transition-all" onClick={() => setSelectedOrganelle(organelles.vacuole)} />
+                      <circle cx="65" cy="65" r="22" fill="#7986cb" className="cursor-pointer hover:stroke-white hover:stroke-4 transition-all" onClick={() => setSelectedOrganelle(organelles.nucleus)} />
+                      <ellipse cx="50" cy="135" rx="15" ry="8" fill="#43a047" className="cursor-pointer hover:stroke-white hover:stroke-4 transition-all" onClick={() => setSelectedOrganelle(organelles.chloroplast)} />
+                      <ellipse cx="150" cy="50" rx="12" ry="7" fill="#ef5350" className="cursor-pointer hover:stroke-white hover:stroke-4 transition-all" onClick={() => setSelectedOrganelle(organelles.mitochondria)} />
+                    </svg>
+                  )}
+                  <div className="absolute top-2 right-4 text-[10px] text-slate-300 font-bold uppercase tracking-tighter">Click to Explore</div>
+                </div>
+
+                <div className="flex flex-col justify-center h-full">
+                  {selectedOrganelle ? (
+                    <div className="bg-white p-6 rounded-2xl border shadow-sm animate-in slide-in-from-right-4 duration-300">
+                      <h3 className="text-xl font-bold mb-2 flex items-center gap-2">
+                        <span className="w-4 h-4 rounded-full ring-2 ring-slate-100" style={{backgroundColor: selectedOrganelle.color}}></span>
+                        {selectedOrganelle.name}
+                      </h3>
+                      <div className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-lg text-sm font-bold mb-4 inline-block border border-indigo-100">
+                        💡 {selectedOrganelle.metaphor}
+                      </div>
+                      <p className="text-slate-600 leading-relaxed text-lg">{selectedOrganelle.role}</p>
+                    </div>
+                  ) : (
+                    <div className="text-center p-10 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
+                      <div className="animate-bounce">
+                        <MousePointer2 className="mx-auto text-indigo-300 mb-4" size={40} />
+                      </div>
+                      <p className="text-slate-500 font-medium">왼쪽 그림에서 세포 소기관을<br/>클릭하여 역할을 확인해 보세요!</p>
+                    </div>
+                  )}
+                  <button 
+                    onClick={() => setCurrentView('quiz')}
+                    className="mt-8 w-full py-4 bg-indigo-600 text-white rounded-2xl font-black text-lg hover:bg-indigo-700 active:scale-95 transition-all shadow-lg shadow-indigo-200"
+                  >
+                    충분히 공부했어요! 퀴즈 풀기
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Quiz View */}
+          {currentView === 'quiz' && !quizState.isFinished && (
+            <div className="max-w-2xl mx-auto animate-in fade-in zoom-in-95 duration-500">
+              <div className="mb-8">
+                <div className="flex justify-between items-center mb-4">
+                  <span className="text-xs font-black text-indigo-500 uppercase tracking-widest">Question {quizState.currentQuestionIndex + 1} / 7</span>
+                  <div className="h-2 w-32 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-indigo-500 transition-all duration-300" style={{width: `${(quizState.currentQuestionIndex + 1) * (100/7)}%`}}></div>
+                  </div>
+                </div>
+                <h2 className="text-2xl md:text-3xl font-bold text-slate-800 leading-tight">{quizData[quizState.currentQuestionIndex].question}</h2>
+              </div>
+              <div className="space-y-4">
+                {quizData[quizState.currentQuestionIndex].options.map((opt, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => handleAnswerSelect(idx)}
+                    className="w-full text-left p-5 rounded-2xl border-2 border-slate-100 hover:border-indigo-500 hover:bg-indigo-50 active:bg-indigo-100 transition-all duration-200 flex justify-between items-center group shadow-sm"
+                  >
+                    <span className="font-bold text-lg text-slate-700 group-hover:text-indigo-700">{opt}</span>
+                    <ChevronRight className="text-slate-200 group-hover:text-indigo-400 group-hover:translate-x-1 transition-transform" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Review View (Finished) */}
+          {currentView === 'review' && (
+            <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+              <div className="text-center mb-10">
+                <div className="inline-block p-6 bg-indigo-50 rounded-full mb-4 shadow-inner">
+                  <CheckCircle2 size={56} className="text-indigo-500" />
+                </div>
+                <h2 className="text-3xl md:text-4xl font-black text-slate-800">학습 완료!</h2>
+                <div className="mt-2 text-indigo-600 font-black text-2xl">
+                  {quizState.answers.filter(a => a.isCorrect).length} / 7
+                </div>
+                <p className="text-slate-400 font-bold">수고하셨습니다! 결과를 확인해보세요.</p>
+              </div>
+
+              <div className="space-y-8">
+                <h3 className="text-xl font-bold border-b-2 border-slate-100 pb-3 flex items-center gap-2 text-slate-700">
+                  <AlertCircle className="text-orange-500" /> 집중 복습 노트 (틀린 문제)
+                </h3>
+                
+                {incorrectAnswers.length > 0 ? (
+                  <div className="grid gap-6">
+                    {incorrectAnswers.map((ans, idx) => {
+                      const q = quizData[ans.questionIdx];
+                      return (
+                        <div key={idx} className="bg-white border-2 border-orange-100 rounded-3xl overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+                          <div className="bg-orange-50 px-6 py-3 border-b border-orange-100 flex justify-between items-center">
+                            <span className="font-black text-orange-700"># {ans.questionIdx + 1} 문제</span>
+                            <div className="text-xs bg-white px-2 py-1 rounded-md text-orange-400 font-bold border border-orange-100">WRONG</div>
+                          </div>
+                          <div className="p-6">
+                            <p className="font-bold text-xl mb-6 text-slate-800">{q.question}</p>
+                            <div className="grid md:grid-cols-2 gap-4 mb-6">
+                              <div className="p-4 bg-red-50 rounded-2xl border border-red-100">
+                                <p className="text-[10px] text-red-400 font-black uppercase mb-1 tracking-wider">나의 오답</p>
+                                <p className="font-bold text-red-600 text-lg">{q.options[ans.selectedOptionIdx]}</p>
+                              </div>
+                              <div className="p-4 bg-green-50 rounded-2xl border border-green-100">
+                                <p className="text-[10px] text-green-400 font-black uppercase mb-1 tracking-wider">정답</p>
+                                <p className="font-bold text-green-600 text-lg">{q.options[q.correct]}</p>
+                              </div>
+                            </div>
+                            <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100">
+                              <h4 className="font-black text-slate-700 mb-2 flex items-center gap-2">
+                                <Info size={16} className="text-indigo-400" /> 핵심 해설
+                              </h4>
+                              <p className="text-slate-600 leading-relaxed">{q.rationale}</p>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-12 rounded-3xl text-center border-2 border-dashed border-green-200">
+                    <span className="text-6xl mb-4 block">🏆</span>
+                    <p className="text-green-700 font-black text-2xl mb-2">완벽합니다! 만점이에요!</p>
+                    <p className="text-green-600 font-medium">세포 소기관에 대한 모든 개념을 마스터하셨습니다.</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-12 flex flex-col md:flex-row gap-4">
+                <button 
+                  onClick={resetQuiz} 
+                  className="flex-1 flex items-center justify-center gap-3 py-5 bg-indigo-600 text-white rounded-2xl font-black text-lg hover:bg-indigo-700 active:scale-95 transition-all shadow-xl shadow-indigo-100"
+                >
+                  <RefreshCcw size={24} /> 다시 도전하기
+                </button>
+                <button 
+                  onClick={() => setCurrentView('study')} 
+                  className="flex-1 flex items-center justify-center gap-3 py-5 bg-slate-800 text-white rounded-2xl font-black text-lg hover:bg-slate-900 active:scale-95 transition-all shadow-xl shadow-slate-200"
+                >
+                  <BookOpen size={24} /> 개념 다시 훑어보기
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Experiment Modal */}
+        {showExperiment && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 max-h-[90vh] flex flex-col">
+              <div className="p-6 bg-indigo-600 text-white flex justify-between items-center shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-white/20 rounded-xl">
+                    <Microscope size={24} />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold">{experimentData[activeCell].title}</h2>
+                    <p className="text-indigo-100 text-xs">현미경으로 관찰하는 생생한 과학 실험</p>
+                  </div>
+                </div>
+                <button onClick={() => setShowExperiment(false)} className="p-2 hover:bg-white/20 rounded-full transition-colors">
+                  <X size={24} />
+                </button>
+              </div>
+              
+              <div className="p-6 overflow-y-auto">
+                <div className="grid md:grid-cols-3 gap-6 mb-8">
+                  <div className="md:col-span-1 space-y-4">
+                    <h3 className="font-black text-slate-800 flex items-center gap-2 border-b pb-2">
+                      <Beaker size={18} className="text-indigo-500" /> 준비물
+                    </h3>
+                    <ul className="space-y-2">
+                      {experimentData[activeCell].prep.map((item, i) => (
+                        <li key={i} className="flex items-center gap-2 text-sm text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100">
+                          <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full"></div>
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="md:col-span-2 space-y-4">
+                    <h3 className="font-black text-slate-800 flex items-center gap-2 border-b pb-2">
+                      <ClipboardList size={18} className="text-indigo-500" /> 실험 순서
+                    </h3>
+                    <div className="space-y-3">
+                      {experimentData[activeCell].steps.map((step, i) => (
+                        <div key={i} className="flex gap-4 group">
+                          <div className="shrink-0 w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-xs group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                            {i + 1}
+                          </div>
+                          <p className="text-sm text-slate-600 leading-relaxed">{step}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-orange-50 p-5 rounded-2xl border border-orange-100">
+                  <h4 className="font-black text-orange-800 flex items-center gap-2 mb-2">
+                    <Lightbulb size={18} /> 관찰 꿀팁!
+                  </h4>
+                  <p className="text-sm text-orange-700 leading-relaxed">
+                    {activeCell === 'animal' 
+                      ? "메틸렌 블루 용액은 핵을 푸른색으로 진하게 염색해 줍니다. 핵 이외의 부분은 흐릿하게 보일 수 있으니 현미경의 조동나사와 미동나사를 세밀하게 조절해 보세요."
+                      : "아세트산카민 용액은 식물 세포의 핵을 붉은색으로 염색해 줍니다. 양파 표피를 최대한 얇게 벗겨야 세포들이 겹쳐 보이지 않고 뚜렷한 육각형 모양의 세포벽을 관찰할 수 있어요."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 bg-slate-50 border-t flex justify-end shrink-0">
+                <button 
+                  onClick={() => setShowExperiment(false)}
+                  className="px-6 py-2 bg-slate-800 text-white rounded-xl font-bold hover:bg-slate-900 transition-colors"
+                >
+                  확인했어요
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+      
+      {/* Footer Info */}
+      <div className="mt-8 text-slate-400 text-xs md:text-sm font-medium flex flex-col items-center gap-2">
+        <div className="flex items-center gap-4">
+          <span className="flex items-center gap-1"><Leaf size={14} className="text-green-500" /> 식물 전용 구조: 세포벽, 엽록체</span>
+          <span className="text-slate-200">|</span>
+          <span className="flex items-center gap-1"><Info size={14} className="text-blue-500" /> 공통 구조: 핵, 미토콘드리아, 세포막, 세포질</span>
+        </div>
+        
+        <div className="flex items-center gap-1.5 mt-2 px-3 py-1 bg-white border border-slate-200 rounded-full shadow-sm text-slate-500">
+          <User size={12} className="text-indigo-400" />
+          <span className="font-bold">제작: 10811 노유진</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default App;
